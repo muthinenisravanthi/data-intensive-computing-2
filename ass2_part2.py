@@ -30,14 +30,6 @@ spark = SparkSession.builder \
     .appName("ass2_part2") \
     .getOrCreate()
 
-print("Executors:", spark.sparkContext.getConf().get("spark.executor.instances"))
-print("Executor cores:", spark.sparkContext.getConf().get("spark.executor.cores"))
-print("Executor memory:", spark.sparkContext.getConf().get("spark.executor.memory"))
-print("Driver memory:", spark.sparkContext.getConf().get("spark.driver.memory"))
-print("Default parallelism:", spark.sparkContext.defaultParallelism)
-print("Number of executors (runtime):", len(spark.sparkContext._jsc.sc().statusTracker().getExecutorInfos()))
-
-
 
 #Global variables
 amazon_path = "hdfs:///dic_shared/amazon-reviews/full/reviews_devset.json"
@@ -49,6 +41,9 @@ num_features = 2000
 #function to load stopword
 def load_stopwords_list(spark, filepath):
     """
+    this is a function that in case the stopword is empty will try again
+    and if it fail it will use the default of spark english
+    but will reduce the accurancy by a lot
     Loads stopwords from file or falls back to default English stopwords.
     
     Args:
@@ -103,7 +98,7 @@ regex_tokenizer = RegexTokenizer(
     gaps = True, #pattern are gaps
     toLowercase= True #default
 )
-logging.info("tokenizer done")
+
 
 #load stopword into a list only one time
 try:
@@ -122,7 +117,7 @@ stopwords_remover = StopWordsRemover(
     outputCol = "filtered_tokens",
     stopWords = stopword_list
 )
-logging.info("stopword remover done")
+
 
 
 #CountVectorizer(TF)
@@ -130,10 +125,10 @@ logging.info("stopword remover done")
 count_vectorizer = CountVectorizer(
     inputCol = "filtered_tokens",
     outputCol = "raw_features",
-    vocabSize=100000,
-    minDF=1
+    vocabSize=5000,
+    minDF=5
 )
-logging.info("countVectorizer done")
+
 
 # IDF Inverse Document Frequency
 # idf = log((N + 1) / (df + 1))
@@ -141,7 +136,7 @@ idf = IDF(
     inputCol = "raw_features",
     outputCol = "features"
 )
-logging.info("IDF done")
+
 
 # ChiSqSelector : select feature using lable
 chi2_selector = ChiSqSelector(
@@ -150,9 +145,9 @@ chi2_selector = ChiSqSelector(
     outputCol = "selected_features",
     labelCol = "label"
 )
-logging.info("chi2 selector done")
 
-logging.info("tokenizer done")
+
+
 pipeline = Pipeline(
     stages = [
         label_indexer,
