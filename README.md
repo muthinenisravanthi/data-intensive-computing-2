@@ -6,7 +6,7 @@
 
 ## Script Instructions
 
-On the folder `scripts` there are several scripts (soon):
+Inside the folder `scripts` there are several scripts (soon):
 - run_part1.sh
     - `--local` To run locally with the devset (assuming a folder `data` exists)
     - `--full`  To run on the cluster on the full dataset
