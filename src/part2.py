@@ -18,24 +18,11 @@ parser.add_argument("-sw", "--stopwords", help="Location of the stopwords file",
 parser.add_argument("-o", "--output", help="Output directory", required=True)
 args = parser.parse_args()
 
-# if use_local:
-#     DATASET_PATH = "./data/reviews_devset.json"
-#     STOPWORDS_PATH = "./data/stopwords.txt"
-# else:
-#     STOPWORDS_PATH = "./stopwords.txt"
-#     if use_full:
-#         DATASET_PATH = "hdfs:///dic_shared/amazon-reviews/full/reviewscombined.json"
-#     else:
-#         DATASET_PATH = "hdfs:///dic_shared/amazon-reviews/full/reviews_devset.json"
-
 # Initialize Spark Session
 spark = SparkSession.builder \
     .appName("Part2") \
     .master("local[*]") \
     .getOrCreate()
-
-#output_path = "hdfs:///user/e175705574/output_ds"
-#output_path = "hdfs:///user/e12550974/output_ds"
 
 # ---------------------------------------
 # Load data
