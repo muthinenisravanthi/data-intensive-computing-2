@@ -1,70 +1,66 @@
 #!/usr/bin/env bash
 
-set -e
+set -euo pipefail
 
-USE_LOCAL=false
-USE_FULL=false
+usage() {
+	cat <<'EOF'
+Usage: run_part1.sh -d <dataset> -sw <stopwords> -o <output> [-c]
+	-d   Location of the dataset
+	-sw  Location of the stopwords file
+	-o   Output directory
+	-c   Use cluster mode (spark-submit)
+EOF
+}
 
-VENV_DIR="venv"
-PYTHON_BIN="python3.12"
-SCRIPT="src/part1.py"
-REQUIREMENTS="requirements.txt"
+dataset=""
+stopwords=""
+output=""
+cluster=""
 
-for arg in "$@"; do
-    case $arg in
-        --local)
-            USE_LOCAL=true
-            shift
-            ;;
-        --full)
-            USE_FULL=true
-            ;;
-    esac
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		-d)
+			dataset="$2"
+			shift 2
+			;;
+		-sw)
+			stopwords="$2"
+			shift 2
+			;;
+		-o)
+			output="$2"
+			shift 2
+			;;
+		-c|--cluster)
+			cluster="true"
+			shift
+			;;
+		-h|--help)
+			usage
+			exit 0
+			;;
+		*)
+			echo "Unknown argument: $1" >&2
+			usage
+			exit 1
+			;;
+	esac
 done
 
-if ! command -v $PYTHON_BIN &> /dev/null; then
-    echo "Python 3.12 is not installed."
-    exit 1
+if [[ -z "$dataset" || -z "$stopwords" || -z "$output" ]]; then
+	echo "Missing required arguments." >&2
+	usage
+	exit 1
 fi
 
-echo "Python 3.12 found: $($PYTHON_BIN --version)"
+start_ns=$(date +%s%N)
 
-if [ "$USE_LOCAL" = true ]; then
-    if [ ! -d "$VENV_DIR" ]; then
-        echo "Creating virtual environment..."
-        $PYTHON_BIN -m venv $VENV_DIR
-    fi
-
-    echo "Activating virtual environment..."
-    source $VENV_DIR/bin/activate
-
-    pip install --upgrade pip > /dev/null
-
-    if [ -f "$REQUIREMENTS" ]; then
-        echo "Installing dependencies..."
-        pip install -r $REQUIREMENTS
-    else
-        echo "requirements.txt not found, skipping install."
-    fi
+if [[ -n "$cluster" ]]; then
+	spark-submit src/part1.py -d "$dataset" -sw "$stopwords" -o "$output"
+else
+	python src/part1.py -d "$dataset" -sw "$stopwords" -o "$output"
 fi
 
-if [ "$USE_LOCAL" = true ]; then
-    echo "Using local dataset"
-    PY_ARGS="$PY_ARGS --local"
-    python $SCRIPT $PY_ARGS
-fi
-
-if [ "$USE_FULL" = true ]; then
-    echo "Using full dataset"
-    PY_ARGS="$PY_ARGS --full"
-    #spark-submit --master yarn --deploy-mode cluster $SCRIPT $PY_ARGS
-    spark-submit $SCRIPT $PY_ARGS
-fi
-
-if [[ "$USE_FULL" = false && "$USE_LOCAL" = false ]]; then
-    echo "Using devset dataset"
-    spark-submit $SCRIPT
-fi
-
-echo "Done."
-``
+end_ns=$(date +%s%N)
+elapsed_ms=$(( (end_ns - start_ns) / 1000000 ))
+printf 'Execution time: %.3f seconds\n' "$(awk "BEGIN {print ${elapsed_ms}/1000}")"

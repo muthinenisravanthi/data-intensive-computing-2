@@ -2,21 +2,15 @@ import json
 import re
 from pyspark.sql import SparkSession
 import os
-import sys
+import argparse
+from pathlib import Path
 
-use_local = "--local" in sys.argv
-use_full = "--full" in sys.argv
+parser = argparse.ArgumentParser()
+parser.add_argument("-d", "--dataset", help="Location of the dataset", required=True)
+parser.add_argument("-sw", "--stopwords", help="Location of the stopwords file", required=True)
+parser.add_argument("-o", "--output", help="Output directory", required=True)
+args = parser.parse_args()
 
-if use_local:
-    DATASET_PATH = "./data/reviews_devset.json"
-    STOPWORDS_PATH = "./data/stopwords.txt"
-else:
-    STOPWORDS_PATH = "./stopwords.txt"
-    if use_full:
-        DATASET_PATH = "hdfs:///dic_shared/amazon-reviews/full/reviewscombined.json"
-    else:
-        DATASET_PATH = "hdfs:///dic_shared/amazon-reviews/full/reviews_devset.json"
-        
 
 TOP_K = 75
 
@@ -27,7 +21,7 @@ spark = SparkSession.builder \
 
 sc = spark.sparkContext
 
-with open(STOPWORDS_PATH, "r") as f:
+with open(args.stopwords, "r") as f:
     stopwords = set(w.strip().lower() for w in f if w.strip())
     
 broadcast_stop = sc.broadcast(stopwords)
@@ -42,7 +36,7 @@ def tokenize(text):
     return [token for token in tokens if len(token) > 1 and token not in stopwords]
 
 
-raw_dataset = sc.textFile(DATASET_PATH)
+raw_dataset = sc.textFile(args.dataset)
 parsed_dataset = raw_dataset.map(lambda line: json.loads(line))
 
 reviews = parsed_dataset.map(lambda r: (r["category"], r.get("reviewText", "")))
@@ -138,8 +132,8 @@ Diline = " ".join(Dterms.collect())
 Clines = category_lines.collect()
 outputlines = Clines + [Diline]
 
-os.makedirs("./output", exist_ok=True)
-with open("./output/test_rdd.txt", "w") as f:
+os.makedirs(args.output, exist_ok=True)
+with open(Path(args.output, "rdd.txt"), "w") as f:
     for line in outputlines:
         f.write(line + "\n")
 
