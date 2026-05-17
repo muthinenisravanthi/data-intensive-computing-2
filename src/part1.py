@@ -16,7 +16,7 @@ TOP_K = 75
 
 spark = SparkSession.builder \
     .appName("part_1") \
-    .master("local[*]") \
+    .master("local[2]") \
     .getOrCreate()
 
 sc = spark.sparkContext
