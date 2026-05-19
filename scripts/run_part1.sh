@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+export LC_NUMERIC="en_US.UTF-8"
 
 set -euo pipefail
 

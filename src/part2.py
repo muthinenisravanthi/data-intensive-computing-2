@@ -120,7 +120,7 @@ selected_token = [vocabulary[i] for i in selected_indices]
 spark.createDataFrame([( " ".join(selected_token), )], ["token"]) \
      .coalesce(1) \
      .write \
-     .mode("overwrite") \
+     .mode("append") \
      .text(args.output)
 
 # result = model.transform(df)
