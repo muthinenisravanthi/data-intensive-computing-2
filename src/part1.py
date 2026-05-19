@@ -11,7 +11,6 @@ parser.add_argument("-sw", "--stopwords", help="Location of the stopwords file",
 parser.add_argument("-o", "--output", help="Output directory", required=True)
 args = parser.parse_args()
 
-
 TOP_K = 75
 
 spark = SparkSession.builder \

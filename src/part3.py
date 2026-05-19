@@ -1,6 +1,5 @@
-import time
-import re
-import json
+import argparse
+
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.ml import Pipeline
@@ -10,17 +9,14 @@ from pyspark.ml.feature import (
     CountVectorizer,
     IDF,
     ChiSqSelector,
-    StringIndexer
+    StringIndexer,
+    Normalizer
 )
-
-
-from pyspark.ml.feature import StandardScaler, Normalizer
 from pyspark.ml.classification import LinearSVC, OneVsRest
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator
-
 from pyspark.ml.tuning import ParamGridBuilder, CrossValidator
-from pyspark.ml.evaluation import MulticlassClassificationEvaluator
 from pyspark import StorageLevel
+
 # try to log but not work
 import logging
 logging.basicConfig(
@@ -28,33 +24,33 @@ logging.basicConfig(
     format="%(asctime)s - %(levelname)s - %(message)s"
 )
 
+parser = argparse.ArgumentParser()
+parser.add_argument("-d", "--dataset", help="Location of the dataset", required=True)
+parser.add_argument("-sw", "--stopwords", help="Location of the stopwords file", required=True)
+parser.add_argument("-o", "--output", help="Output directory", required=True)
+args = parser.parse_args()
+
 #start session
 spark = SparkSession.builder \
     .appName("ass2_part2") \
     .getOrCreate()
 spark.sparkContext.setLogLevel("ERROR")
 
-
-
 print("\n" + "-" * 120 + "\n")
 
 #Global variables
-amazon_path = "hdfs:///dic_shared/amazon-reviews/full/reviews_devset.json"
-output_path = "hdfs:///user/e11946552/output_ds"
-stopword_path = "/home/e11946552/stopwords.txt"
 TOKENIZATION_PATTERN = r"[ \t\d\(\)\[\]\{\}\.\!\?,;:+=\-_\"'~#@&\*%€\$§\\/]+"
-num_features = 2000
+NUM_FEATURES = 2000
 
-start_time = time.time()
 # ---------------------------------------
 # Load data
 # ---------------------------------------
 
 # initialize df , each step will than add a new part to it, memory efficent
-df = spark.read.json(amazon_path).select("category", "reviewText").dropna()
+df = spark.read.json(args.dataset).select("category", "reviewText").dropna()
 
 
-stopwords_df = spark.read.text("hdfs:///user/e11946552/stopwords.txt")
+stopwords_df = spark.read.text(args.stopwords)
 stopword_list = [row.value.strip().lower() for row in stopwords_df.collect()]
 
 
@@ -99,7 +95,7 @@ def get_post_pipeline():
 
 train_df, test_df = df.randomSplit([0.8, 0.2], seed=42)
 
-pre_pipeline = get_pipeline(2000, stopword_list)
+pre_pipeline = get_pipeline(NUM_FEATURES, stopword_list)
 pre_model = pre_pipeline.fit(train_df)
 train_after_pre = pre_model.transform(train_df)
 test_after_pre = pre_model.transform(test_df)
@@ -121,10 +117,7 @@ paramGrid = ParamGridBuilder() \
     .build()
 # the evaluation metrics used in the cross validation to decide which parameter are better
 
-
-
 evaluator = MulticlassClassificationEvaluator(metricName="f1")
-
 
 # Cross validation split in to test and validation, seems like there is no optimization and each test will start from zero
 # but im not sure about it. Parallelism will use 6 if possible. 
@@ -139,7 +132,6 @@ cv = CrossValidator(
 cv_model = cv.fit(train_after_pre)
 print("\n" + "-" * 120 + "\n")
 
-
 # ==============================================================================
 # 1. Print Cross-Validation Hyperparameter Tuning Results
 # ==============================================================================
@@ -151,7 +143,6 @@ for score, param_map in zip(results, params):
     for p, v in param_map.items():
         print(f"  - {p.name}: {v}")
     print("-" * 20)
-
 
 # ==============================================================================
 # 2. Evaluate Best Model on the Test Set to Get the Final F1 Value
