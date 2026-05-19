@@ -99,7 +99,8 @@ def compute_chi_square(row):
     category = row[0]
     term, A, term_total = row[1][0]
     category_total = row[1][1]
-
+    if term_total < 50:
+        return (category, (term, 0.0)) 
     B = term_total - A
     C = category_total - A
     D = N - A - B - C
