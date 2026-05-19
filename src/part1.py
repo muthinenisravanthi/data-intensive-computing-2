@@ -5,6 +5,8 @@ import os
 import argparse
 from pathlib import Path
 
+
+
 parser = argparse.ArgumentParser()
 parser.add_argument("-d", "--dataset", help="Location of the dataset", required=True)
 parser.add_argument("-sw", "--stopwords", help="Location of the stopwords file", required=True)
@@ -13,6 +15,7 @@ args = parser.parse_args()
 
 TOP_K = 75
 
+##Start the spark session. Set local[2] to limit resource use, for all available ones * can be used 
 spark = SparkSession.builder \
     .appName("part_1") \
     .master("local[2]") \
@@ -20,13 +23,17 @@ spark = SparkSession.builder \
 
 sc = spark.sparkContext
 
+#open stopwords file, use the argument from script input 
 with open(args.stopwords, "r") as f:
     stopwords = set(w.strip().lower() for w in f if w.strip())
     
+#broadcast so every spark worker has access, instead of all of them having to read it themselves. This is not efficient
 broadcast_stop = sc.broadcast(stopwords)
 
+#Same as in assignment 1
 regex = re.compile(r'[ \s\t\d\(\)\[\]\{\}\.\!\?\,\;\+\=\-\_\"\'\~\#\@\&\*\%\€\$\ß\\\/ ]')
 
+# Tokenize by using the regex from above, the stopwords, and filtering out everything of length 1
 def tokenize(text):
     if text is None:
         return []
@@ -34,12 +41,13 @@ def tokenize(text):
     tokens = regex.split(text.lower())
     return [token for token in tokens if len(token) > 1 and token not in stopwords]
 
-
+#load dataset, to which is pointed in the script input argument
 raw_dataset = sc.textFile(args.dataset)
 parsed_dataset = raw_dataset.map(lambda line: json.loads(line))
 
 reviews = parsed_dataset.map(lambda r: (r["category"], r.get("reviewText", "")))
 
+#Note: filters out empty reviews, if any (or stopword only reviews that got empty). 
 preprocessed_reviews = (
     reviews
     .map(lambda x: (x[0], set(tokenize(x[1]))))
@@ -47,21 +55,24 @@ preprocessed_reviews = (
     .cache()
 )
 
+#This is the amount of reviews that remains and is useful. Without this line, the above code didn't run
 N = preprocessed_reviews.count()
 
-
+#Per category
 category_count = (
     preprocessed_reviews
     .map(lambda x: (x[0], 1))
     .reduceByKey(lambda a, b: a + b)
 )
 
+#Total docs containing a term
 term_doc_counts = (
     preprocessed_reviews
     .flatMap(lambda x: [(term, 1) for term in x[1]])
     .reduceByKey(lambda a, b: a + b)
 )
 
+#Total docs containing term in category
 term_category_counting = (
     preprocessed_reviews
     .flatMap(lambda x: [((term, x[0]), 1) for term in x[1]])
@@ -131,9 +142,11 @@ Diline = " ".join(Dterms.collect())
 Clines = category_lines.collect()
 outputlines = Clines + [Diline]
 
+##Write the output file
 os.makedirs(args.output, exist_ok=True)
 with open(Path(args.output, "rdd.txt"), "w") as f:
     for line in outputlines:
         f.write(line + "\n")
 
+#stop spark
 spark.stop()
